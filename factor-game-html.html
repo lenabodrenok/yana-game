@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Найди пары множителей</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #F8F9FA;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', sans-serif;
+      padding: 24px;
+    }
+    #scorebar { display: flex; gap: 16px; margin-bottom: 24px; align-items: center; }
+    .pill {
+      background: #fff;
+      border-radius: 14px;
+      padding: 7px 20px;
+      font-size: 14px;
+      color: #888;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .pill b { color: #222; }
+    #streak-pill {
+      background: #222;
+      border-radius: 14px;
+      padding: 7px 20px;
+      font-size: 14px;
+      color: #fff;
+      font-weight: 700;
+      display: none;
+    }
+    #card {
+      background: #fff;
+      border-radius: 28px;
+      padding: 36px 36px 32px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+      text-align: center;
+      width: 100%;
+      max-width: 400px;
+    }
+    #label { font-size: 12px; color: #bbb; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px; }
+    #number { font-size: 88px; font-weight: 800; color: #222; line-height: 1; margin-bottom: 4px; }
+    #dots { display: flex; gap: 6px; justify-content: center; margin-bottom: 28px; min-height: 10px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #E0E0E0; transition: background 0.2s; }
+    .dot.found { background: #4CAF50; }
+    #grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .opt-btn {
+      background: #F4F6F8;
+      border: 2px solid #F4F6F8;
+      border-radius: 14px;
+      padding: 15px 0;
+      font-size: 19px;
+      font-weight: 700;
+      color: #333;
+      cursor: pointer;
+      transition: background 0.15s, border 0.15s;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .opt-btn.correct   { background: #E8F5E9; border-color: #4CAF50; color: #2E7D32; }
+    .opt-btn.wrong     { background: #FFEBEE; border-color: #EF5350; color: #C62828; }
+    .opt-btn.missed    { background: #E8F5E9; border-color: #4CAF50; color: #2E7D32; }
+    .opt-btn.used      { cursor: default; }
+    @keyframes shake {
+      0%,100%{transform:translateX(0)}
+      20%{transform:translateX(-6px)}
+      40%{transform:translateX(6px)}
+      60%{transform:translateX(-4px)}
+      80%{transform:translateX(4px)}
+    }
+    .shake { animation: shake 0.4s; }
+    #done-block { margin-top: 24px; display: none; }
+    #praise { font-size: 19px; font-weight: 700; color: #222; margin-bottom: 16px; }
+    #next-btn {
+      background: #222; color: #fff; border: none;
+      border-radius: 14px; padding: 13px 36px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    #hint { margin-top: 18px; min-height: 26px; text-align: center; font-size: 15px; color: #777; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<div id="scorebar">
+  <div class="pill">Очки: <b id="score-val">0</b></div>
+  <div id="streak-pill">🔥 <span id="streak-val">0</span> подряд</div>
+</div>
+
+<div id="card">
+  <div id="label">число</div>
+  <div id="number"></div>
+  <div id="dots"></div>
+  <div id="grid"></div>
+  <div id="done-block">
+    <div id="praise"></div>
+    <button id="next-btn" onclick="nextRound()">Следующее →</button>
+  </div>
+</div>
+
+<div id="hint"></div>
+
+<script>
+const HINTS = [
+  "Кажется есть ещё один вариант 👀",
+  "А найдёшь ещё? 😉",
+  "Ищем внимательно 🔍",
+  "Пораскинь мозгами 🧠",
+  "Пробуем поискать ещё один 🧐",
+];
+const PRAISES = [
+  "Яна, ты гений! 🥳",
+  "Это было мощно, Яна 🚀",
+  "У Яны мозг сегодня работает на максималках 🧠⚡",
+  "Яна, ты просто машина правильных ответов 🤖",
+  "Снимаем шляпу перед Яной 🎩",
+  "Уровень Яны: эксперт 😎",
+  "Яна, ты только что разнесла этот пример 💥",
+  "Яна, мозговой апгрейд подтверждён 🧠⬆️",
+  "Яна, вот это интеллект в действии! 🔥",
+];
+
+function getPairs(n) {
+  const p = [];
+  for (let a = 2; a <= 10; a++)
+    for (let b = a; b <= 10; b++)
+      if (a * b === n) p.push([a, b]);
+  return p;
+}
+
+function getAllTargets() {
+  const seen = new Set(), t = [];
+  for (let a = 2; a <= 10; a++)
+    for (let b = a; b <= 10; b++) {
+      const n = a * b;
+      if (!seen.has(n)) { seen.add(n); t.push(n); }
+    }
+  return t;
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function getOptions(correct) {
+  const keys = new Set(correct.map(p => p.join("×")));
+  const wrong = [];
+  for (let a = 2; a <= 10; a++)
+    for (let b = a; b <= 10; b++)
+      if (!keys.has(`${a}×${b}`)) wrong.push([a, b]);
+  const extra = shuffle(wrong).slice(0, Math.min(6, correct.length + 3));
+  return shuffle([
+    ...correct.map(p => ({ pair: p, correct: true })),
+    ...extra.map(p => ({ pair: p, correct: false })),
+  ]);
+}
+
+let score = 0, streak = 0, praiseIdx = 0;
+let targets = shuffle(getAllTargets());
+let roundIdx = 0;
+let correct = [], options = [], selected = {}, done = false, hintIdx = 0;
+
+function updateDots() {
+  const found = Object.values(selected).filter(Boolean).length;
+  document.querySelectorAll('.dot').forEach((d, i) => {
+    d.classList.toggle('found', i < found);
+  });
+  updateHint(found);
+}
+
+function updateHint(found) {
+  const el = document.getElementById('hint');
+  if (done || correct.length <= 1 || found === 0 || found >= correct.length) {
+    el.textContent = '';
+  } else {
+    el.textContent = HINTS[hintIdx % HINTS.length];
+  }
+}
+
+function nextRound() {
+  roundIdx++;
+  startRound();
+}
+
+function startRound() {
+  const t = targets[roundIdx % targets.length];
+  correct = getPairs(t);
+  options = getOptions(correct);
+  selected = {};
+  done = false;
+  hintIdx = Math.floor(Math.random() * HINTS.length);
+
+  document.getElementById('number').textContent = t;
+  document.getElementById('hint').textContent = '';
+  document.getElementById('done-block').style.display = 'none';
+
+  // dots
+  const dotsEl = document.getElementById('dots');
+  dotsEl.innerHTML = '';
+  correct.forEach(() => {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    dotsEl.appendChild(d);
+  });
+
+  // grid
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn';
+    btn.textContent = `${opt.pair[0]} × ${opt.pair[1]}`;
+    btn.onclick = () => handleSelect(i, opt.correct, btn, opt);
+    grid.appendChild(btn);
+  });
+}
+
+function handleSelect(i, isCorrect, btn, opt) {
+  if (done || selected[i] !== undefined) return;
+  selected[i] = isCorrect;
+
+  if (!isCorrect) {
+    btn.classList.add('wrong', 'used', 'shake');
+    streak = 0;
+    updateStreak();
+    setTimeout(() => btn.classList.remove('shake'), 400);
+    updateDots();
+    return;
+  }
+
+  btn.classList.add('correct', 'used');
+  updateDots();
+
+  const foundAll = correct.every(cp =>
+    Object.entries(selected).some(([idx, ok]) => ok && options[+idx]?.pair.join("×") === cp.join("×"))
+  );
+
+  if (foundAll) {
+    done = true;
+    const noMistakes = Object.values(selected).every(v => v);
+    score += noMistakes ? 3 : 1;
+    streak++;
+    updateScore();
+    updateStreak();
+
+    // reveal missed
+    document.querySelectorAll('.opt-btn').forEach((b, i) => {
+      if (options[i].correct && selected[i] === undefined) b.classList.add('missed', 'used');
+    });
+
+    document.getElementById('praise').textContent = PRAISES[praiseIdx % PRAISES.length];
+    praiseIdx++;
+    document.getElementById('done-block').style.display = 'block';
+    document.getElementById('hint').textContent = '';
+  }
+}
+
+function updateScore() {
+  document.getElementById('score-val').textContent = score;
+}
+function updateStreak() {
+  const el = document.getElementById('streak-pill');
+  if (streak >= 2) {
+    el.style.display = 'block';
+    document.getElementById('streak-val').textContent = streak;
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+startRound();
+</script>
+</body>
+</html>
