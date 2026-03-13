@@ -84,8 +84,6 @@
       font-size: 15px; font-weight: 700; cursor: pointer;
     }
     #hint { margin-top: 18px; min-height: 26px; text-align: center; font-size: 15px; color: #777; font-weight: 600; }
-
-    /* Level screen */
     #level-screen {
       background: #fff;
       border-radius: 28px;
@@ -117,7 +115,6 @@
 </head>
 <body>
 
-<!-- Level selection -->
 <div id="level-screen">
   <div class="sub">таблица умножения</div>
   <h1>Выбери уровень</h1>
@@ -132,14 +129,12 @@
   </button>
 </div>
 
-<!-- Game screen -->
 <div id="game-screen" style="display:none; flex-direction:column; align-items:center; width:100%;">
   <div id="scorebar">
     <button id="back-btn" onclick="goBack()">← Уровни</button>
     <div class="pill">Очки: <b id="score-val">0</b></div>
     <div id="streak-pill">🔥 <span id="streak-val">0</span> подряд</div>
   </div>
-
   <div id="card">
     <div id="label">число</div>
     <div id="number"></div>
@@ -150,7 +145,6 @@
       <button id="next-btn" onclick="nextRound()">Следующее →</button>
     </div>
   </div>
-
   <div id="hint"></div>
 </div>
 
@@ -159,7 +153,6 @@ const HINTS = [
   "Кажется есть ещё один вариант 👀",
   "А найдёшь ещё? 😉",
   "Ищем внимательно 🔍",
-  "Пораскинь мозгами 🧠",
   "Пробуем поискать ещё один 🧐",
 ];
 const PRAISES = [
@@ -191,7 +184,10 @@ function getAllTargets(hardOnly) {
     for (let b = a; b <= 10; b++) {
       if (hardOnly && (a <= 3 || b === 10 || a === b)) continue;
       const n = a * b;
-      if (!seen.has(n)) { seen.add(n); t.push(n); }
+      if (!seen.has(n)) {
+        if (hardOnly && getPairs(n, true).length === 0) continue;
+        seen.add(n); t.push(n);
+      }
     }
   return t;
 }
